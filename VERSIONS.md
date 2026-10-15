@@ -1,5 +1,6 @@
-# Versions (sab services mein same rakho)
+
+# Versions
 
 - Java: 21
-- Spring Boot: (Initializr ka default stable version, Phase 1 mein likhna)
-- Spring Cloud: (Initializr ne jo release train diya, Phase 1 mein likhna)
+- Spring Boot: 4.1.1
+- Spring Cloud: 2025.1.3
