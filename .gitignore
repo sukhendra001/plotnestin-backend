@@ -1,0 +1,13 @@
+# IDE
+.idea/
+*.iml
+.vscode/
+
+# Build
+target/
+
+# Secrets aur local settings
+.env
+*.env
+application-local.properties
+application-local.yml
