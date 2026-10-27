@@ -1,0 +1,20 @@
+server:
+  port: 8081
+
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5432/plotnestin_auth
+    username: postgres
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+  flyway:
+    enabled: true
+
+app:
+  jwt:
+    # Token kitne minute chalega (480 = 8 ghante)
+    expiry-minutes: 480
+  admin:
+    name: Admin

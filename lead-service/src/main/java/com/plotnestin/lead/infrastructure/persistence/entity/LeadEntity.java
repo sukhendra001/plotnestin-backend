@@ -12,11 +12,10 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.Table;
+import java.time.Instant;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
-
-import java.time.Instant;
 
 @Entity
 @Table(name = "leads")
@@ -29,13 +28,12 @@ public class LeadEntity {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(nullable = false, length = 100)
+    @Column(nullable = false)
     private String name;
 
-    @Column(nullable = false, length = 15)
+    @Column(nullable = false)
     private String mobile;
 
-    @Column(length = 255)
     private String email;
 
     @Column(columnDefinition = "TEXT")
@@ -44,22 +42,25 @@ public class LeadEntity {
     @Column(name = "project_id")
     private Long projectId;
 
+    @Column(name = "project_name")
+    private String projectName;
+
     @Column(name = "user_id")
     private Long userId;
 
     @Enumerated(EnumType.STRING)
-    @Column(nullable = false, length = 20)
+    @Column(nullable = false)
     private LeadSource source;
 
     @Enumerated(EnumType.STRING)
-    @Column(nullable = false, length = 20)
+    @Column(nullable = false)
     private LeadStatus status;
 
-    @Column(name = "created_at", nullable = false)
+    @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
     @PrePersist
-    protected void onCreate() {
+    void setCreatedAtBeforeSave() {
         if (createdAt == null) {
             createdAt = Instant.now();
         }

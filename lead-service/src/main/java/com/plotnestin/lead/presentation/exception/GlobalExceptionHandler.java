@@ -2,99 +2,98 @@
 package com.plotnestin.lead.presentation.exception;
 
 import com.plotnestin.lead.domain.exception.BadRequestException;
+import com.plotnestin.lead.domain.exception.ConflictException;
+import com.plotnestin.lead.domain.exception.ResourceNotFoundException;
+import com.plotnestin.lead.domain.exception.ServiceUnavailableException;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.core.AuthenticationException;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
-import org.springframework.web.servlet.resource.NoResourceFoundException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
-
-import java.util.Map;
-import java.util.stream.Collectors;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
-    private static final Logger log =
-            LoggerFactory.getLogger(GlobalExceptionHandler.class);
+    private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
 
     @ExceptionHandler(BadRequestException.class)
-    public org.springframework.http.ResponseEntity<ApiError> handleBadRequest(
-            BadRequestException ex
-    ) {
-        return org.springframework.http.ResponseEntity
-                .badRequest()
-                .body(ApiError.of(400, ex.getMessage()));
+    public ResponseEntity<ApiError> handleBadRequest(BadRequestException ex) {
+        return build(HttpStatus.BAD_REQUEST, ex.getMessage());
+    }
+
+    @ExceptionHandler(ResourceNotFoundException.class)
+    public ResponseEntity<ApiError> handleNotFound(ResourceNotFoundException ex) {
+        return build(HttpStatus.NOT_FOUND, ex.getMessage());
+    }
+
+    @ExceptionHandler(ConflictException.class)
+    public ResponseEntity<ApiError> handleConflict(ConflictException ex) {
+        return build(HttpStatus.CONFLICT, ex.getMessage());
+    }
+
+    @ExceptionHandler(ServiceUnavailableException.class)
+    public ResponseEntity<ApiError> handleServiceUnavailable(ServiceUnavailableException ex) {
+        return build(HttpStatus.SERVICE_UNAVAILABLE, ex.getMessage());
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
-    public org.springframework.http.ResponseEntity<ApiError> handleValidation(
-            MethodArgumentNotValidException ex
-    ) {
-        Map<String, String> fieldErrors = ex.getBindingResult()
-                .getFieldErrors()
-                .stream()
-                .collect(Collectors.toMap(
-                        error -> error.getField(),
-                        error -> error.getDefaultMessage() == null
-                                ? "Invalid value"
-                                : error.getDefaultMessage(),
-                        (first, second) -> first
-                ));
+    public ResponseEntity<ApiError> handleValidation(MethodArgumentNotValidException ex) {
+        Map<String, String> fieldErrors = new LinkedHashMap<>();
+        ex.getBindingResult().getFieldErrors().forEach(error ->
+                fieldErrors.putIfAbsent(error.getField(), error.getDefaultMessage()));
 
-        return org.springframework.http.ResponseEntity
-                .badRequest()
-                .body(ApiError.of(400, "Validation failed", fieldErrors));
+        ApiError body = ApiError.of(HttpStatus.BAD_REQUEST.value(), "Validation failed", fieldErrors);
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(body);
+    }
+
+    // Security ke errors, agar controller ke andar se aayein (jaise @PreAuthorize)
+    @ExceptionHandler(AuthenticationException.class)
+    public ResponseEntity<ApiError> handleAuthentication(AuthenticationException ex) {
+        return build(HttpStatus.UNAUTHORIZED, "Please log in");
+    }
+
+    @ExceptionHandler(AccessDeniedException.class)
+    public ResponseEntity<ApiError> handleAccessDenied(AccessDeniedException ex) {
+        return build(HttpStatus.FORBIDDEN, "You do not have permission to do this");
     }
 
     @ExceptionHandler(HttpMessageNotReadableException.class)
-    public org.springframework.http.ResponseEntity<ApiError> handleUnreadable(
-            HttpMessageNotReadableException ex
-    ) {
-        return org.springframework.http.ResponseEntity
-                .badRequest()
-                .body(ApiError.of(400, "Malformed request body"));
+    public ResponseEntity<ApiError> handleUnreadable(HttpMessageNotReadableException ex) {
+        return build(HttpStatus.BAD_REQUEST, "Malformed request body");
     }
 
     @ExceptionHandler(MethodArgumentTypeMismatchException.class)
-    public org.springframework.http.ResponseEntity<ApiError> handleTypeMismatch(
-            MethodArgumentTypeMismatchException ex
-    ) {
-        return org.springframework.http.ResponseEntity
-                .badRequest()
-                .body(ApiError.of(400, "Invalid parameter type"));
+    public ResponseEntity<ApiError> handleTypeMismatch(MethodArgumentTypeMismatchException ex) {
+        return build(HttpStatus.BAD_REQUEST, "Invalid value for parameter '" + ex.getName() + "'");
     }
 
     @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
-    public org.springframework.http.ResponseEntity<ApiError> handleMethodNotSupported(
-            HttpRequestMethodNotSupportedException ex
-    ) {
-        return org.springframework.http.ResponseEntity
-                .status(HttpStatus.METHOD_NOT_ALLOWED)
-                .body(ApiError.of(405, "Request method not supported"));
+    public ResponseEntity<ApiError> handleMethodNotSupported(HttpRequestMethodNotSupportedException ex) {
+        return build(HttpStatus.METHOD_NOT_ALLOWED, "Method not allowed");
     }
 
     @ExceptionHandler(NoResourceFoundException.class)
-    public org.springframework.http.ResponseEntity<ApiError> handleNotFound(
-            NoResourceFoundException ex
-    ) {
-        return org.springframework.http.ResponseEntity
-                .status(HttpStatus.NOT_FOUND)
-                .body(ApiError.of(404, "Resource not found"));
+    public ResponseEntity<ApiError> handleNoResource(NoResourceFoundException ex) {
+        return build(HttpStatus.NOT_FOUND, "Resource not found");
     }
 
     @ExceptionHandler(Exception.class)
-    public org.springframework.http.ResponseEntity<ApiError> handleUnexpected(
-            Exception ex
-    ) {
-        log.error("Unexpected error while processing request", ex);
+    public ResponseEntity<ApiError> handleUnexpected(Exception ex) {
+        log.error("Unexpected error", ex);
+        return build(HttpStatus.INTERNAL_SERVER_ERROR, "Something went wrong. Please try again.");
+    }
 
-        return org.springframework.http.ResponseEntity
-                .status(HttpStatus.INTERNAL_SERVER_ERROR)
-                .body(ApiError.of(500, "Internal server error"));
+    private ResponseEntity<ApiError> build(HttpStatus status, String message) {
+        return ResponseEntity.status(status).body(ApiError.of(status.value(), message));
     }
 }

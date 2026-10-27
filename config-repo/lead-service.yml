@@ -12,3 +12,10 @@ spring:
     open-in-view: false
   flyway:
     enabled: true
+  cloud:
+    openfeign:
+      client:
+        config:
+          default:
+            connectTimeout: 3000
+            readTimeout: 5000

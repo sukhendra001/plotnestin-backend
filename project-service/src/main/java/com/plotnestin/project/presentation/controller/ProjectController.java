@@ -39,4 +39,10 @@ public class ProjectController {
     public ProjectResponse getProjectBySlug(@PathVariable("slug") String slug) {
         return ProjectApiMapper.toResponse(projectService.getProjectBySlug(slug));
     }
+
+    // lead-service ye API Feign se bulati hai (visit book karte waqt project ka naam laane ke liye)
+    @GetMapping("/by-id/{id}")
+    public ProjectResponse getProjectById(@PathVariable("id") Long id) {
+        return ProjectApiMapper.toResponse(projectService.getProjectById(id));
+    }
 }

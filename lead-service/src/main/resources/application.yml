@@ -1,4 +1,3 @@
-
 spring:
   application:
     name: lead-service
@@ -6,3 +5,8 @@ spring:
     active: local
   config:
     import: "configserver:http://localhost:8888"
+
+app:
+  jwt:
+    # Secret ek hi jagah se aata hai: Windows environment variable JWT_SECRET
+    secret: ${JWT_SECRET}

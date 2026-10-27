@@ -27,4 +27,9 @@ public class ProjectService {
         return projectRepository.findActiveBySlug(slug)
                 .orElseThrow(() -> new ResourceNotFoundException("Project not found"));
     }
+
+    public Project getProjectById(Long id) {
+        return projectRepository.findActiveById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Project not found"));
+    }
 }

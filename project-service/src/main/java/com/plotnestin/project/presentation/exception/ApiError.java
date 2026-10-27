@@ -9,4 +9,8 @@ public record ApiError(int status, String message, Map<String, String> fieldErro
     public static ApiError of(int status, String message) {
         return new ApiError(status, message, Map.of(), Instant.now());
     }
+
+    public static ApiError of(int status, String message, Map<String, String> fieldErrors) {
+        return new ApiError(status, message, fieldErrors, Instant.now());
+    }
 }

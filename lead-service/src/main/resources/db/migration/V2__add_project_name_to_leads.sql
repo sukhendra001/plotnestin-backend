@@ -1,0 +1,2 @@
+
+ALTER TABLE leads ADD COLUMN project_name VARCHAR(150);
