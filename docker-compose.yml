@@ -1,0 +1,201 @@
+name: plotnestin
+
+# ---------- Baar-baar aane wali cheezein (ek jagah likhi hain) ----------
+
+# Config-client services (project, lead, auth, gateway) ke liye
+x-spring-client: &spring-client
+  SPRING_PROFILES_ACTIVE: docker
+  CONFIG_SERVER_URL: http://config-server:8888
+  JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
+
+# Database wali services ke liye (URL config-repo/*-docker.yml se aata hai)
+x-database: &database
+  SPRING_DATASOURCE_USERNAME: postgres
+  SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+
+x-healthcheck: &healthcheck-timing
+  interval: 10s
+  timeout: 5s
+  retries: 15
+  start_period: 60s
+
+services:
+  # ---------- Database ----------
+  postgres:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+    ports:
+      # Apne PC ke Postgres (5432) se na takraye, isliye 5433
+      - "5433:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ./docker/postgres/init-databases.sql:/docker-entrypoint-initdb.d/init-databases.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  # ---------- Platform services ----------
+  config-server:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.service
+      args:
+        SERVICE_NAME: config-server
+    image: plotnestin/config-server:dev
+    restart: unless-stopped
+    environment:
+      SPRING_PROFILES_ACTIVE: native
+      CONFIG_REPO_PATH: file:/config-repo/
+      SPRING_CLOUD_CONFIG_SERVER_NATIVE_SEARCH_LOCATIONS: file:/config-repo/
+    volumes:
+      - ./config-repo:/config-repo:ro
+    ports:
+      - "8888:8888"
+    healthcheck:
+      <<: *healthcheck-timing
+      test: ["CMD", "curl", "-fs", "-o", "/dev/null", "http://localhost:8888/application/docker"]
+
+  discovery-server:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.service
+      args:
+        SERVICE_NAME: discovery-server
+    image: plotnestin/discovery-server:dev
+    restart: unless-stopped
+    # Agar discovery-server ki application.yml mein "configserver:" hai, to ye do lines uncomment karo:
+    # environment:
+    #   CONFIG_SERVER_URL: http://config-server:8888
+    depends_on:
+      config-server:
+        condition: service_healthy
+    ports:
+      - "8761:8761"
+    healthcheck:
+      <<: *healthcheck-timing
+      test: ["CMD", "curl", "-fs", "-o", "/dev/null", "http://localhost:8761/"]
+
+  # ---------- Business services ----------
+  project-service:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.service
+      args:
+        SERVICE_NAME: project-service
+    image: plotnestin/project-service:dev
+    restart: unless-stopped
+    environment:
+      <<: [*spring-client, *database]
+    depends_on:
+      postgres:
+        condition: service_healthy
+      config-server:
+        condition: service_healthy
+      discovery-server:
+        condition: service_healthy
+    ports:
+      - "8082:8082"
+    healthcheck:
+      <<: *healthcheck-timing
+      test: ["CMD", "curl", "-s", "-o", "/dev/null", "http://localhost:8082/actuator/health"]
+
+  lead-service:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.service
+      args:
+        SERVICE_NAME: lead-service
+    image: plotnestin/lead-service:dev
+    restart: unless-stopped
+    environment:
+      <<: [*spring-client, *database]
+    depends_on:
+      postgres:
+        condition: service_healthy
+      config-server:
+        condition: service_healthy
+      discovery-server:
+        condition: service_healthy
+    ports:
+      - "8083:8083"
+    healthcheck:
+      <<: *healthcheck-timing
+      test: ["CMD", "curl", "-s", "-o", "/dev/null", "http://localhost:8083/actuator/health"]
+
+  auth-service:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.service
+      args:
+        SERVICE_NAME: auth-service
+    image: plotnestin/auth-service:dev
+    restart: unless-stopped
+    environment:
+      <<: [*spring-client, *database]
+      APP_ADMIN_EMAIL: ${ADMIN_EMAIL:?Set ADMIN_EMAIL in .env}
+      APP_ADMIN_PASSWORD: ${ADMIN_PASSWORD:?Set ADMIN_PASSWORD in .env}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      config-server:
+        condition: service_healthy
+      discovery-server:
+        condition: service_healthy
+    ports:
+      - "8081:8081"
+    healthcheck:
+      <<: *healthcheck-timing
+      test: ["CMD", "curl", "-s", "-o", "/dev/null", "http://localhost:8081/actuator/health"]
+
+  # ---------- Gateway ----------
+  api-gateway:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.service
+      args:
+        SERVICE_NAME: api-gateway
+    image: plotnestin/api-gateway:dev
+    restart: unless-stopped
+    environment:
+      <<: *spring-client
+    depends_on:
+      config-server:
+        condition: service_healthy
+      discovery-server:
+        condition: service_healthy
+      project-service:
+        condition: service_healthy
+      lead-service:
+        condition: service_healthy
+      auth-service:
+        condition: service_healthy
+    ports:
+      - "8080:8080"
+    healthcheck:
+      <<: *healthcheck-timing
+      test: ["CMD", "curl", "-s", "-o", "/dev/null", "http://localhost:8080/actuator/health"]
+
+  # ---------- Frontend ----------
+  frontend:
+    build:
+      context: ${FRONTEND_PATH:-../plotnestin-frontend}
+      args:
+        # Ye browser se call hota hai, isliye localhost (container ka naam nahi)
+        VITE_API_BASE_URL: http://localhost:8080/api
+        VITE_USE_MOCK_API: "false"
+    image: plotnestin/frontend:dev
+    restart: unless-stopped
+    depends_on:
+      api-gateway:
+        condition: service_healthy
+    ports:
+      # Gateway ke CORS mein http://localhost:5173 hi allowed hai, isliye 5173 rakha
+      - "5173:80"
+
+volumes:
+  postgres-data:

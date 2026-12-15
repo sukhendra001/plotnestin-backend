@@ -1,0 +1,4 @@
+# Sirf server par (profile: prod). Gateway ko batata hai ki asli website ka address kya hai.
+app:
+  cors:
+    allowed-origins: ${PUBLIC_URL}

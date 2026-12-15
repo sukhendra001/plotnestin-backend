@@ -1,0 +1,5 @@
+# Sirf tests ke liye. Ye file main application.yml ko test mein chhupa deti hai,
+# taaki Config Server ka import test mein na chale.
+spring:
+  application:
+    name: lead-service

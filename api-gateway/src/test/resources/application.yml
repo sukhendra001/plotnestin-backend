@@ -1,0 +1,14 @@
+spring:
+  application:
+    name: api-gateway
+  cloud:
+    config:
+      enabled: false
+eureka:
+  client:
+    enabled: false
+app:
+  jwt:
+    secret: cGxvdG5lc3Rpbi10ZXN0LXNlY3JldC1rZXktYXQtbGVhc3QtMzItYnl0ZXMtbG9uZw==
+  cors:
+    allowed-origins: http://localhost:5173

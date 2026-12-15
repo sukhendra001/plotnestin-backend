@@ -1,0 +1,27 @@
+
+# syntax=docker/dockerfile:1
+
+# Stage 1: Build the JAR
+FROM maven:3.9-eclipse-temurin-21 AS build
+
+ARG SERVICE_NAME
+WORKDIR /build
+
+COPY ${SERVICE_NAME}/pom.xml ./pom.xml
+COPY ${SERVICE_NAME}/src ./src
+
+RUN --mount=type=cache,target=/root/.m2 mvn -B -q -DskipTests package
+
+# Stage 2: Run the application
+FROM eclipse-temurin:21-jre
+
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends curl \
+ && rm -rf /var/lib/apt/lists/* \
+ && useradd --system --uid 1001 --no-create-home app
+
+WORKDIR /app
+COPY --from=build /build/target/*.jar app.jar
+
+USER app
+ENTRYPOINT ["java", "-XX:MaxRAMPercentage=75", "-jar", "app.jar"]

@@ -12,7 +12,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 @SpringBootTest(properties = {
         "spring.autoconfigure.exclude=org.springframework.boot.jdbc.autoconfigure.DataSourceAutoConfiguration",
         "spring.cloud.config.enabled=false",
-        "spring.config.import=optional:configserver:",
+        "spring.config.import=",
         "eureka.client.enabled=false",
         "app.jwt.secret=cGxvdG5lc3Rpbi10ZXN0LXNlY3JldC1rZXktYXQtbGVhc3QtMzItYnl0ZXMtbG9uZw=="
 })
